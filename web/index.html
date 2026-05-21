@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>企业资料 Copilot MVP</title>
+  <style>
+    body { font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+           max-width: 880px; margin: 32px auto; padding: 0 16px; line-height: 1.6; color: #222; }
+    h1 { font-size: 22px; margin-bottom: 8px; }
+    .sub { color: #888; margin-bottom: 20px; }
+    section { border: 1px solid #eee; border-radius: 8px; padding: 16px; margin: 12px 0; }
+    h3 { margin-top: 0; }
+    input, button, textarea, select { font: inherit; padding: 6px 10px; }
+    textarea { width: 100%; min-height: 60px; box-sizing: border-box; }
+    button { background: #2563eb; color: white; border: 0; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    pre { background: #f7f7f7; padding: 12px; border-radius: 6px; overflow: auto; max-height: 320px; }
+    .cite { font-size: 12px; color: #555; border-left: 3px solid #58a;
+            padding: 6px 8px; margin: 6px 0; background: #fafafa; }
+    .cite b { color: #2563eb; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <h1>企业资料 Copilot MVP</h1>
+  <div class="sub">RAG 问答 + 结构化摘要 / 后端: FastAPI / 向量: bge-small-zh + numpy / LLM: DeepSeek</div>
+
+  <section>
+    <h3>1) 上传资料</h3>
+    <div class="row">
+      <input type="file" id="f" accept=".pdf,.txt,.md">
+      <button onclick="upload()">上传并索引</button>
+    </div>
+    <pre id="upRes">（等待上传）</pre>
+  </section>
+
+  <section>
+    <h3>2) 已索引文档</h3>
+    <button onclick="listDocs()">刷新</button>
+    <pre id="docs">（点击刷新查看）</pre>
+  </section>
+
+  <section>
+    <h3>3) 问答（带引用）</h3>
+    <textarea id="q" placeholder="例如：差旅费报销标准是多少？需要哪些发票？"></textarea>
+    <div class="row" style="margin-top:8px">
+      <label>top_k <input id="k" type="number" value="5" min="1" max="20" style="width:60px"></label>
+      <button onclick="qa()">提问</button>
+    </div>
+    <h4>回答</h4>
+    <pre id="ans">（等待提问）</pre>
+    <h4>引用片段</h4>
+    <div id="cits"></div>
+  </section>
+
+  <section>
+    <h3>4) 结构化摘要</h3>
+    <div class="row">
+      <input id="sid" placeholder="doc_id（从「已索引文档」处复制）">
+      <button onclick="summary()">生成摘要</button>
+    </div>
+    <pre id="sumRes">（等待生成）</pre>
+  </section>
+
+<script>
+async function upload() {
+  const file = document.getElementById('f').files[0];
+  if (!file) { alert('请先选择文件'); return; }
+  const fd = new FormData(); fd.append('file', file);
+  document.getElementById('upRes').textContent = '上传中…';
+  const r = await fetch('/api/upload', { method: 'POST', body: fd });
+  document.getElementById('upRes').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function listDocs() {
+  const r = await fetch('/api/docs');
+  document.getElementById('docs').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function qa() {
+  const question = document.getElementById('q').value.trim();
+  if (!question) return;
+  const top_k = parseInt(document.getElementById('k').value) || 5;
+  document.getElementById('ans').textContent = '思考中…';
+  document.getElementById('cits').innerHTML = '';
+  const r = await fetch('/api/qa', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ question, top_k }),
+  });
+  const data = await r.json();
+  document.getElementById('ans').textContent = data.answer;
+  document.getElementById('cits').innerHTML = (data.citations || []).map(c =>
+    `<div class="cite"><b>[${c.id}]</b> ${c.filename} #chunk${c.chunk_idx} (score=${c.score})<br>${c.preview}</div>`
+  ).join('');
+}
+
+async function summary() {
+  const doc_id = document.getElementById('sid').value.trim();
+  if (!doc_id) return;
+  document.getElementById('sumRes').textContent = '生成中…';
+  const r = await fetch('/api/summary', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ doc_id }),
+  });
+  document.getElementById('sumRes').textContent = JSON.stringify(await r.json(), null, 2);
+}
+</script>
+</body>
+</html>

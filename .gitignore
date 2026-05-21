@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/store/
+# 上传时生成的原始文件副本（保留 samples/）
+data/*_*
+!data/samples/
+logs/
+.pytest_cache/
+*.log
